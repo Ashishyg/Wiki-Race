@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Wikirace</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; background: #1e1f22; color: #ddd; }
+    #side { width: 240px; padding: 12px; background: #2b2d31; overflow: auto; }
+    #page { flex: 1; overflow: auto; padding: 16px 24px; background: #fff; color: #202122; }
+    #page a { color: #0645ad; }
+    #page a.dead { color: inherit; pointer-events: none; text-decoration: none; }
+    button { width: 100%; padding: 8px; margin: 8px 0; }
+    .win { color: #3ba55d; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div id="side">
+    <button id="go">New race</button>
+    <div id="info">Waiting…</div>
+    <ol id="players"></ol>
+  </div>
+  <div id="page"></div>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
