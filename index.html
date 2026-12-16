@@ -2,24 +2,88 @@
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wikirace</title>
   <style>
-    body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; background: #1e1f22; color: #ddd; }
-    #side { width: 240px; padding: 12px; background: #2b2d31; overflow: auto; }
-    #page { flex: 1; overflow: auto; padding: 16px 24px; background: #fff; color: #202122; }
-    #page a { color: #0645ad; }
-    #page a.dead { color: inherit; pointer-events: none; text-decoration: none; }
-    button { width: 100%; padding: 8px; margin: 8px 0; }
-    .win { color: #3ba55d; font-weight: bold; }
+    :root { --bg: #1e1f22; --panel: #2b2d31; --line: #3f4147; --text: #e3e5e8; --dim: #949ba4; --accent: #5865f2; --gold: #f0b232; --green: #23a55a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px/1.4 "gg sans", "Segoe UI", system-ui, sans-serif; display: flex; height: 100vh; background: var(--bg); color: var(--text); }
+
+    #side { width: 270px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px; padding: 16px; background: var(--panel); overflow: auto; }
+    h1 { margin: 0; font-size: 20px; }
+    h1 span { color: var(--accent); }
+    .label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+    .card { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+    .route b { display: block; font-size: 15px; }
+    .route .arrow { color: var(--dim); margin: 2px 0; }
+    .route .target { color: var(--gold); }
+    .stats { display: flex; gap: 8px; }
+    .stats .card { flex: 1; text-align: center; }
+    .stats b { display: block; font-size: 22px; }
+    button { padding: 10px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    button:hover { filter: brightness(1.1); }
+    button:disabled { opacity: .5; cursor: default; }
+    #players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    #players li { display: flex; align-items: center; gap: 10px; }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
+    .who { min-width: 0; }
+    .who small { display: block; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .you { color: var(--accent); font-size: 11px; }
+    #path { display: flex; flex-wrap: wrap; gap: 4px; }
+    #path span { background: var(--bg); border-radius: 4px; padding: 2px 6px; font-size: 12px; }
+    #error { color: #f23f43; }
+
+    main { flex: 1; position: relative; min-width: 0; }
+    #page { position: absolute; inset: 0; overflow: auto; padding: 24px 40px 60px; background: #fff; color: #202122; font: 15px/1.6 Georgia, "Linux Libertine", serif; }
+    #page h1, #page h2 { font-family: Georgia, serif; font-weight: normal; border-bottom: 1px solid #a2a9b1; color: #000; }
+    #page h1 { font-size: 30px; margin-top: 0; }
+    #page a { color: #0645ad; text-decoration: none; cursor: pointer; }
+    #page a:hover { text-decoration: underline; }
+    #page a.dead { color: inherit; pointer-events: none; }
+    #page table { border-collapse: collapse; font-size: 13px; }
+    #page .infobox { float: right; clear: right; margin: 0 0 12px 16px; background: #f8f9fa; border: 1px solid #a2a9b1; max-width: 320px; }
+    #page .infobox td, #page .infobox th { padding: 3px 6px; vertical-align: top; }
+    #page .mw-editsection, #page .navbox, #page .reflist, #page .mw-references-wrap, #page sup.reference, #page .hatnote, #page .metadata, #page .ambox { display: none; }
+    #page .empty { color: #72767d; text-align: center; margin-top: 30vh; font-family: inherit; }
+    #page.loading { opacity: .4; pointer-events: none; }
+
+    #overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(30,31,34,.85); text-align: center; color: var(--text); }
+    #overlay[hidden] { display: none; }
+    #overlay .big { font-size: 40px; }
+    #overlay h2 { margin: 8px 0; font-size: 26px; }
+    #overlay p { color: var(--dim); max-width: 360px; }
+
+    @media (max-width: 700px) {
+      body { flex-direction: column; }
+      #side { width: auto; max-height: 40vh; }
+      #page { padding: 16px; }
+      #page .infobox { float: none; margin: 0 0 12px; max-width: none; }
+    }
   </style>
 </head>
 <body>
-  <div id="side">
+  <aside id="side">
+    <h1>Wiki<span>race</span></h1>
+    <div class="card route" id="route"></div>
+    <div class="stats">
+      <div class="card"><div class="label">Clicks</div><b id="clicks">0</b></div>
+      <div class="card"><div class="label">Time</div><b id="timer">0:00</b></div>
+    </div>
     <button id="go">New race</button>
-    <div id="info">Waiting…</div>
-    <ol id="players"></ol>
-  </div>
-  <div id="page"></div>
+    <div id="error"></div>
+    <div>
+      <div class="label">Players</div>
+      <ol id="players"></ol>
+    </div>
+    <div>
+      <div class="label">Your path</div>
+      <div id="path"></div>
+    </div>
+  </aside>
+  <main>
+    <div id="page"></div>
+    <div id="overlay"></div>
+  </main>
   <script type="module" src="/main.js"></script>
 </body>
 </html>

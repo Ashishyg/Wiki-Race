@@ -3,8 +3,8 @@ import express from 'express';
 import { WebSocketServer } from 'ws';
 
 const WIKI = 'https://en.wikipedia.org';
-// Wikimedia throttles vague user agents; adding a contact URL/email here gets more slack
-const UA = { 'User-Agent': 'WikiraceDiscordActivity/0.1' };
+// Wikimedia throttles vague user agents; a project link gets more slack
+const UA = { 'User-Agent': 'WikiraceDiscordActivity/0.1 (https://github.com/Ashishyg/Wiki-Race)' };
 const app = express();
 app.use(express.json());
 
@@ -52,7 +52,7 @@ async function randomTitle() {
 
 function broadcast(room) {
   const state = JSON.stringify({
-    start: room.start, target: room.target, winner: room.winner,
+    start: room.start, target: room.target, winner: room.winner, startedAt: room.startedAt,
     players: [...room.players.values()],
   });
   for (const ws of room.sockets) ws.send(state);
@@ -67,7 +67,7 @@ wss.on('connection', (ws) => {
     if (msg.type === 'join') {
       room = rooms.get(msg.room) ?? { players: new Map(), sockets: new Set() };
       rooms.set(msg.room, room);
-      me = { id: msg.id, name: msg.name, page: null, clicks: 0 };
+      me = { id: msg.id, name: msg.name, page: room.start ?? null, clicks: 0, path: room.start ? [room.start] : [] };
       room.players.set(me.id, me);
       room.sockets.add(ws);
     } else if (msg.type === 'start') {
@@ -75,16 +75,20 @@ wss.on('connection', (ws) => {
         [room.start, room.target] = await Promise.all([randomTitle(), randomTitle()]);
       } catch (e) {
         console.error(e.message); // rate-limited etc. — keep the room alive, player can retry
+        ws.send(JSON.stringify({ error: 'Wikipedia is busy, try again in a moment.' }));
         return;
       }
       room.winner = null;
-      for (const p of room.players.values()) Object.assign(p, { page: room.start, clicks: 0 });
-    } else if (msg.type === 'move' && room.start && !room.winner) {
+      room.startedAt = Date.now();
+      for (const p of room.players.values()) Object.assign(p, { page: room.start, clicks: 0, path: [room.start] });
+    } else if (msg.type === 'move' && room.start && !room.winner && typeof msg.page === 'string') {
       // ponytail: trusts the client's link; verify via prop=links if cheating matters
+      // msg.page is the canonical title after redirects, so "Wamsutter" -> "Wamsutter, Wyoming" still wins
       me.page = msg.page;
       me.clicks++;
-      if (norm(msg.page) === norm(room.target)) room.winner = me.name;
-    }
+      me.path.push(msg.page);
+      if (norm(msg.page) === norm(room.target)) room.winner = { name: me.name, clicks: me.clicks, ms: Date.now() - room.startedAt };
+    } else return;
     broadcast(room);
   });
   ws.on('close', () => {
