@@ -3,7 +3,8 @@ import express from 'express';
 import { WebSocketServer } from 'ws';
 
 const WIKI = 'https://en.wikipedia.org';
-const UA = { 'User-Agent': 'WikiraceActivity/0.1' };
+// Wikimedia throttles vague user agents; adding a contact URL/email here gets more slack
+const UA = { 'User-Agent': 'WikiraceDiscordActivity/0.1' };
 const app = express();
 app.use(express.json());
 
@@ -43,8 +44,11 @@ const rooms = new Map();
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
-const randomTitle = async () =>
-  (await (await fetch(`${WIKI}/api/rest_v1/page/random/summary`, { headers: UA })).json()).title;
+async function randomTitle() {
+  const r = await fetch(`${WIKI}/api/rest_v1/page/random/summary`, { headers: UA });
+  if (!r.ok) throw new Error(`Wikipedia ${r.status}`);
+  return (await r.json()).title;
+}
 
 function broadcast(room) {
   const state = JSON.stringify({
@@ -57,7 +61,9 @@ function broadcast(room) {
 wss.on('connection', (ws) => {
   let room, me;
   ws.on('message', async (raw) => {
-    const msg = JSON.parse(raw);
+    let msg;
+    try { msg = JSON.parse(raw); } catch { return; }
+    if (!room && msg.type !== 'join') return;
     if (msg.type === 'join') {
       room = rooms.get(msg.room) ?? { players: new Map(), sockets: new Set() };
       rooms.set(msg.room, room);
@@ -65,7 +71,12 @@ wss.on('connection', (ws) => {
       room.players.set(me.id, me);
       room.sockets.add(ws);
     } else if (msg.type === 'start') {
-      [room.start, room.target] = await Promise.all([randomTitle(), randomTitle()]);
+      try {
+        [room.start, room.target] = await Promise.all([randomTitle(), randomTitle()]);
+      } catch (e) {
+        console.error(e.message); // rate-limited etc. — keep the room alive, player can retry
+        return;
+      }
       room.winner = null;
       for (const p of room.players.values()) Object.assign(p, { page: room.start, clicks: 0 });
     } else if (msg.type === 'move' && room.start && !room.winner) {
