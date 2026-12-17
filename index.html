@@ -4,86 +4,88 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wikirace</title>
-  <style>
-    :root { --bg: #1e1f22; --panel: #2b2d31; --line: #3f4147; --text: #e3e5e8; --dim: #949ba4; --accent: #5865f2; --gold: #f0b232; --green: #23a55a; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font: 14px/1.4 "gg sans", "Segoe UI", system-ui, sans-serif; display: flex; height: 100vh; background: var(--bg); color: var(--text); }
-
-    #side { width: 270px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px; padding: 16px; background: var(--panel); overflow: auto; }
-    h1 { margin: 0; font-size: 20px; }
-    h1 span { color: var(--accent); }
-    .label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
-    .card { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
-    .route b { display: block; font-size: 15px; }
-    .route .arrow { color: var(--dim); margin: 2px 0; }
-    .route .target { color: var(--gold); }
-    .stats { display: flex; gap: 8px; }
-    .stats .card { flex: 1; text-align: center; }
-    .stats b { display: block; font-size: 22px; }
-    button { padding: 10px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-    button:hover { filter: brightness(1.1); }
-    button:disabled { opacity: .5; cursor: default; }
-    #players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-    #players li { display: flex; align-items: center; gap: 10px; }
-    .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
-    .who { min-width: 0; }
-    .who small { display: block; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .you { color: var(--accent); font-size: 11px; }
-    #path { display: flex; flex-wrap: wrap; gap: 4px; }
-    #path span { background: var(--bg); border-radius: 4px; padding: 2px 6px; font-size: 12px; }
-    #error { color: #f23f43; }
-
-    main { flex: 1; position: relative; min-width: 0; }
-    #page { position: absolute; inset: 0; overflow: auto; padding: 24px 40px 60px; background: #fff; color: #202122; font: 15px/1.6 Georgia, "Linux Libertine", serif; }
-    #page h1, #page h2 { font-family: Georgia, serif; font-weight: normal; border-bottom: 1px solid #a2a9b1; color: #000; }
-    #page h1 { font-size: 30px; margin-top: 0; }
-    #page a { color: #0645ad; text-decoration: none; cursor: pointer; }
-    #page a:hover { text-decoration: underline; }
-    #page a.dead { color: inherit; pointer-events: none; }
-    #page table { border-collapse: collapse; font-size: 13px; }
-    #page .infobox { float: right; clear: right; margin: 0 0 12px 16px; background: #f8f9fa; border: 1px solid #a2a9b1; max-width: 320px; }
-    #page .infobox td, #page .infobox th { padding: 3px 6px; vertical-align: top; }
-    #page .mw-editsection, #page .navbox, #page .reflist, #page .mw-references-wrap, #page sup.reference, #page .hatnote, #page .metadata, #page .ambox { display: none; }
-    #page .empty { color: #72767d; text-align: center; margin-top: 30vh; font-family: inherit; }
-    #page.loading { opacity: .4; pointer-events: none; }
-
-    #overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(30,31,34,.85); text-align: center; color: var(--text); }
-    #overlay[hidden] { display: none; }
-    #overlay .big { font-size: 40px; }
-    #overlay h2 { margin: 8px 0; font-size: 26px; }
-    #overlay p { color: var(--dim); max-width: 360px; }
-
-    @media (max-width: 700px) {
-      body { flex-direction: column; }
-      #side { width: auto; max-height: 40vh; }
-      #page { padding: 16px; }
-      #page .infobox { float: none; margin: 0 0 12px; max-width: none; }
-    }
-  </style>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <aside id="side">
-    <h1>Wiki<span>race</span></h1>
-    <div class="card route" id="route"></div>
-    <div class="stats">
-      <div class="card"><div class="label">Clicks</div><b id="clicks">0</b></div>
-      <div class="card"><div class="label">Time</div><b id="timer">0:00</b></div>
+  <!-- Boot / loading -->
+  <section id="boot" class="screen center">
+    <div class="compass"><div class="needle"></div></div>
+    <h1 class="logo">Wiki<span>race</span></h1>
+    <p id="boot-status" class="dim">Unfolding the map…</p>
+  </section>
+
+  <!-- Base camp (lobby) -->
+  <section id="lobby" class="screen" hidden>
+    <header class="camp-head">
+      <h1 class="logo">Wiki<span>race</span></h1>
+      <p class="dim">An expedition through Wikipedia. Reach the 📍 destination using only the links on each page.</p>
+    </header>
+    <div class="camp">
+      <div class="panel">
+        <h2>Expedition party <span id="party-count" class="count"></span></h2>
+        <ul id="party" class="party"></ul>
+        <label class="toggle"><input type="checkbox" id="sitout"> <span>Sit out and watch</span></label>
+      </div>
+      <div class="panel">
+        <h2>Choose your terrain</h2>
+        <div id="terrain" class="terrain"></div>
+        <button id="start" class="big-btn">Begin expedition</button>
+        <p id="host-note" class="dim small"></p>
+      </div>
     </div>
-    <button id="go">New race</button>
-    <div id="error"></div>
-    <div>
-      <div class="label">Players</div>
-      <ol id="players"></ol>
+  </section>
+
+  <!-- The race -->
+  <section id="race" class="screen" hidden>
+    <header class="route-bar">
+      <div class="pin start"><small>Start</small><b id="r-start"></b></div>
+      <div class="trail"><span id="r-trail"></span></div>
+      <div class="pin target"><small>📍 Destination</small><b id="r-target"></b></div>
+      <div class="stat"><small>Clicks</small><b id="r-clicks">0</b></div>
+      <div class="stat"><small>Time</small><b id="r-time">0:00</b></div>
+    </header>
+    <div class="race-body">
+      <main class="paper-wrap">
+        <div id="banner" class="banner" hidden></div>
+        <div id="article" class="paper"></div>
+        <div id="watch" class="watch" hidden></div>
+      </main>
+      <aside class="race-side">
+        <div class="panel dossier">
+          <h2>Destination dossier</h2>
+          <b id="d-title"></b>
+          <em id="d-desc" class="dim"></em>
+          <p id="d-extract"></p>
+        </div>
+        <div class="panel">
+          <h2>Explorers</h2>
+          <ol id="board" class="board"></ol>
+          <p id="grace" class="grace" hidden></p>
+        </div>
+        <button id="giveup" class="ghost-btn">Abandon expedition</button>
+      </aside>
     </div>
-    <div>
-      <div class="label">Your path</div>
-      <div id="path"></div>
+  </section>
+
+  <!-- Results -->
+  <section id="results" class="screen" hidden>
+    <header class="camp-head">
+      <h1 class="logo small">Expedition <span>complete</span></h1>
+      <p id="res-route" class="dim"></p>
+    </header>
+    <div id="podium" class="podium"></div>
+    <div id="logs" class="logs"></div>
+    <div class="res-actions">
+      <button id="rematch" class="big-btn">Rematch</button>
+      <button id="tocamp" class="ghost-btn">Back to base camp</button>
+      <p id="res-note" class="dim small"></p>
     </div>
-  </aside>
-  <main>
-    <div id="page"></div>
-    <div id="overlay"></div>
-  </main>
+  </section>
+
+  <!-- Overlays -->
+  <div id="overlay" class="overlay" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+
   <script type="module" src="/main.js"></script>
 </body>
 </html>

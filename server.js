@@ -10,25 +10,41 @@ app.use(express.json());
 
 // Discord OAuth code -> access token
 app.post('/api/token', async (req, res) => {
-  const r = await fetch('https://discord.com/api/oauth2/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: process.env.VITE_DISCORD_CLIENT_ID,
-      client_secret: process.env.DISCORD_CLIENT_SECRET,
-      grant_type: 'authorization_code',
-      code: req.body.code,
-    }),
-  });
-  const { access_token } = await r.json();
-  res.json({ access_token });
+  try {
+    const r = await fetch('https://discord.com/api/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: process.env.VITE_DISCORD_CLIENT_ID,
+        client_secret: process.env.DISCORD_CLIENT_SECRET,
+        grant_type: 'authorization_code',
+        code: String(req.body?.code ?? ''),
+      }),
+    });
+    const { access_token } = await r.json();
+    res.json({ access_token });
+  } catch {
+    res.status(502).json({ error: 'token exchange failed' });
+  }
 });
 
-// Local stand-in for Discord's /wiki -> en.wikipedia.org URL mapping
-app.use('/wiki', async (req, res) => {
-  const r = await fetch(WIKI + req.url, { headers: UA });
-  res.status(r.status).type(r.headers.get('content-type') || 'text/html').send(await r.text());
-});
+// Fallbacks for Discord URL mappings. Inside Discord, /wiki, /img, /thumb and /discord-cdn are mapped
+// straight to these hosts; if a mapping is missing (or running locally) the request lands here.
+const proxy = (origin) => async (req, res) => {
+  try {
+    const r = await fetch(origin + req.url, { headers: UA });
+    res.status(r.status)
+      .set('Content-Type', r.headers.get('content-type') || 'application/octet-stream')
+      .set('Cache-Control', 'public, max-age=3600')
+      .send(Buffer.from(await r.arrayBuffer()));
+  } catch {
+    res.sendStatus(502);
+  }
+};
+app.use('/wiki', proxy(WIKI));
+app.use('/img', proxy('https://upload.wikimedia.org'));
+app.use('/thumb', proxy('https://thumb.wikimedia.org'));
+app.use('/discord-cdn', proxy('https://cdn.discordapp.com'));
 
 if (process.env.NODE_ENV === 'production') {
   app.use(express.static('dist')); // built by `npm run build`
@@ -38,69 +54,217 @@ if (process.env.NODE_ENV === 'production') {
   app.use(vite.middlewares);
 }
 
-// --- game rooms, one per Discord activity instance ---
+// ---------- picking start / target pages ----------
+
+async function wikiJson(url) {
+  const r = await fetch(url, { headers: UA });
+  if (!r.ok) throw new Error(`Wikipedia ${r.status}`);
+  return r.json();
+}
+
+// Most-viewed articles of last month = pages everyone has heard of and lots of links point to
+const SKIP = /^(Main Page|Special:|Wikipedia:|Portal:|File:|Help:|Template:|Category:|Talk:|User:|Deaths in|List of|\.|-)|porn|sex|xxx|nude|onlyfans|xvideos|xhamster|erotic|hentai/i;
+let top = { list: [], at: 0 };
+async function topPages() {
+  if (top.list.length && Date.now() - top.at < 864e5) return top.list;
+  for (const back of [1, 2]) {
+    const d = new Date();
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() - back);
+    const ym = `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    try {
+      const data = await wikiJson(`https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/${ym}/all-days`);
+      const list = data.items[0].articles.map((a) => a.article.replaceAll('_', ' ')).filter((t) => !SKIP.test(t));
+      if (list.length > 200) return (top = { list, at: Date.now() }).list;
+    } catch (e) {
+      console.error('top pages', ym, e.message);
+    }
+  }
+  if (top.list.length) return top.list;
+  throw new Error('no top pages');
+}
+
+async function randomArticle() {
+  for (let i = 0; i < 5; i++) {
+    const s = await wikiJson(`${WIKI}/api/rest_v1/page/random/summary`);
+    if (s.type === 'standard') return s.title; // skip disambiguation pages
+  }
+  throw new Error('no random article');
+}
+
+const pick = (list, n) => list[Math.floor(Math.random() * Math.min(n, list.length))];
+const DIFFICULTY = {
+  easy: async () => { const t = await topPages(); return [pick(t, 400), pick(t, 120)]; },
+  medium: async () => { const t = await topPages(); return [await randomArticle(), pick(t, 800)]; },
+  hard: async () => [await randomArticle(), await randomArticle()],
+};
+
+const summary = async (title) => {
+  const s = await wikiJson(`${WIKI}/api/rest_v1/page/summary/${encodeURIComponent(title.replaceAll(' ', '_'))}`);
+  return { title: s.title, description: s.description ?? '', extract: s.extract ?? '' };
+};
+
+async function pickRoute(difficulty) {
+  for (let i = 0; i < 3; i++) {
+    const [a, b] = await DIFFICULTY[difficulty]();
+    if (norm(a) === norm(b)) continue;
+    const [start, target] = await Promise.all([summary(a), summary(b)]);
+    if (norm(start.title) !== norm(target.title)) return { start, target };
+  }
+  throw new Error('could not pick a route');
+}
+
+// ---------- rooms: lobby -> picking -> racing -> results ----------
 // ponytail: in-memory rooms, lost on restart; fine for one server process
+
+const COUNTDOWN_MS = 4000;
+const GRACE_MS = 60000; // after the first explorer arrives, others get this long to finish
 const rooms = new Map();
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
+const norm = (t) => String(t).replaceAll('_', ' ').trim().toLowerCase();
 
-async function randomTitle() {
-  const r = await fetch(`${WIKI}/api/rest_v1/page/random/summary`, { headers: UA });
-  if (!r.ok) throw new Error(`Wikipedia ${r.status}`);
-  return (await r.json()).title;
+function broadcast(room, extra) {
+  const msg = JSON.stringify({
+    phase: room.phase, hostId: room.hostId, difficulty: room.difficulty, raceId: room.raceId,
+    start: room.start, target: room.target, startedAt: room.startedAt, endsAt: room.endsAt,
+    now: Date.now(), players: [...room.players.values()], ...extra,
+  });
+  for (const ws of room.sockets.keys()) ws.send(msg);
 }
 
-function broadcast(room) {
-  const state = JSON.stringify({
-    start: room.start, target: room.target, winner: room.winner, startedAt: room.startedAt,
-    players: [...room.players.values()],
+const racers = (room) => [...room.players.values()].filter((p) => p.role === 'racer');
+
+function resetPlayer(p, room) {
+  Object.assign(p, {
+    role: p.sitOut ? 'spectator' : 'racer',
+    page: room.start?.title ?? null, path: room.start ? [room.start.title] : [],
+    clicks: 0, finishedAt: null, gaveUp: false,
   });
-  for (const ws of room.sockets) ws.send(state);
+}
+
+async function startRace(room) {
+  if (room.phase !== 'lobby' && room.phase !== 'results') return;
+  const before = room.phase;
+  room.phase = 'picking';
+  broadcast(room);
+  try {
+    Object.assign(room, await pickRoute(room.difficulty));
+  } catch (e) {
+    console.error('pick route', e.message);
+    room.phase = before;
+    return broadcast(room, { error: 'Wikipedia is busy right now, try again in a moment.' });
+  }
+  room.raceId++;
+  room.startedAt = Date.now() + COUNTDOWN_MS;
+  room.endsAt = null;
+  room.players.forEach((p) => resetPlayer(p, room));
+  room.phase = racers(room).length ? 'racing' : 'lobby';
+  broadcast(room);
+}
+
+function maybeFinish(room) {
+  if (room.phase === 'racing' && racers(room).every((p) => p.finishedAt || p.gaveUp)) room.phase = 'results';
+}
+
+function toLobby(room) {
+  room.phase = 'lobby';
+  room.start = room.target = room.startedAt = room.endsAt = null;
+  room.players.forEach((p) => resetPlayer(p, room));
 }
 
 wss.on('connection', (ws) => {
   let room, me;
+
   ws.on('message', async (raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (!room && msg.type !== 'join') return;
-    if (msg.type === 'join') {
-      room = rooms.get(msg.room) ?? { players: new Map(), sockets: new Set() };
-      rooms.set(msg.room, room);
-      me = { id: msg.id, name: msg.name, page: room.start ?? null, clicks: 0, path: room.start ? [room.start] : [] };
-      room.players.set(me.id, me);
-      room.sockets.add(ws);
-    } else if (msg.type === 'start') {
-      try {
-        [room.start, room.target] = await Promise.all([randomTitle(), randomTitle()]);
-      } catch (e) {
-        console.error(e.message); // rate-limited etc. — keep the room alive, player can retry
-        ws.send(JSON.stringify({ error: 'Wikipedia is busy, try again in a moment.' }));
-        return;
+    const isHost = me && room.hostId === me.id;
+    const now = Date.now();
+
+    switch (msg.type) {
+      case 'join': {
+        if (room) return;
+        const key = String(msg.room ?? 'local');
+        room = rooms.get(key) ?? { phase: 'lobby', difficulty: 'easy', raceId: 0, players: new Map(), sockets: new Map() };
+        rooms.set(key, room);
+        const id = String(msg.id ?? '').slice(0, 40) || crypto.randomUUID();
+        me = room.players.get(id); // reconnecting keeps your progress
+        if (!me) {
+          me = { id, name: String(msg.name ?? 'Explorer').slice(0, 32), avatar: msg.avatar ? String(msg.avatar).slice(0, 64) : null, sitOut: false };
+          resetPlayer(me, room);
+          if (room.phase !== 'lobby') me.role = 'spectator'; // joined mid-race: watch, play next round
+          room.players.set(id, me);
+        }
+        room.sockets.set(ws, id);
+        room.hostId ??= id;
+        break;
       }
-      room.winner = null;
-      room.startedAt = Date.now();
-      for (const p of room.players.values()) Object.assign(p, { page: room.start, clicks: 0, path: [room.start] });
-    } else if (msg.type === 'move' && room.start && !room.winner && typeof msg.page === 'string') {
-      // ponytail: trusts the client's link; verify via prop=links if cheating matters
-      // msg.page is the canonical title after redirects, so "Wamsutter" -> "Wamsutter, Wyoming" still wins
-      me.page = msg.page;
-      me.clicks++;
-      me.path.push(msg.page);
-      if (norm(msg.page) === norm(room.target)) room.winner = { name: me.name, clicks: me.clicks, ms: Date.now() - room.startedAt };
-    } else return;
+      case 'difficulty':
+        if (!isHost || !Object.hasOwn(DIFFICULTY, msg.value) || room.phase === 'racing' || room.phase === 'picking') return;
+        room.difficulty = msg.value;
+        break;
+      case 'sitOut':
+        me.sitOut = !!msg.value;
+        if (room.phase === 'lobby' || room.phase === 'results') me.role = me.sitOut ? 'spectator' : 'racer';
+        break;
+      case 'start':
+        if (!isHost) return;
+        return startRace(room);
+      case 'lobby':
+        if (!isHost || room.phase !== 'results') return;
+        toLobby(room);
+        break;
+      case 'move': {
+        if (room.phase !== 'racing' || now < room.startedAt || me.role !== 'racer' || me.finishedAt || me.gaveUp) return;
+        if (typeof msg.page !== 'string') return;
+        // ponytail: trusts the client's link; verify via prop=links if cheating matters
+        // msg.page is the canonical title after redirects, so "UK" -> "United Kingdom" still counts
+        const page = msg.page.slice(0, 300);
+        me.page = page;
+        me.clicks++;
+        me.path.push(page);
+        if (norm(page) === norm(room.target.title)) {
+          me.finishedAt = now;
+          if (!room.endsAt) {
+            room.endsAt = now + GRACE_MS;
+            const raceId = room.raceId;
+            setTimeout(() => {
+              if (room.raceId !== raceId || room.phase !== 'racing') return;
+              room.phase = 'results';
+              broadcast(room);
+            }, GRACE_MS);
+          }
+        }
+        maybeFinish(room);
+        break;
+      }
+      case 'giveUp':
+        if (room.phase !== 'racing' || me.role !== 'racer' || me.finishedAt) return;
+        me.gaveUp = true;
+        maybeFinish(room);
+        break;
+      default:
+        return;
+    }
     broadcast(room);
   });
+
   ws.on('close', () => {
     if (!room) return;
     room.sockets.delete(ws);
-    room.players.delete(me.id);
-    if (!room.sockets.size) rooms.forEach((r, k) => r === room && rooms.delete(k));
-    else broadcast(room);
+    const stillHere = [...room.sockets.values()].includes(me.id);
+    if (!stillHere) room.players.delete(me.id);
+    if (!room.sockets.size) {
+      rooms.forEach((r, k) => r === room && rooms.delete(k));
+      return;
+    }
+    if (room.hostId === me.id && !stillHere) room.hostId = room.players.keys().next().value;
+    maybeFinish(room);
+    broadcast(room);
   });
 });
-
-const norm = (t) => t.replaceAll('_', ' ').toLowerCase();
 
 const port = process.env.PORT || 3000;
 server.listen(port, () => console.log('listening on ' + port));
