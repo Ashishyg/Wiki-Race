@@ -268,3 +268,17 @@ button:disabled { cursor: default; }
 /* dark: light-blue podium block so its dark number stays readable */
 [data-theme="dark"] .step.p2 .block { background: #8fd6ff; }
 [data-theme="dark"] .crumbs span.goal { color: #14110f; }
+/* scoreboard: wins across rounds */
+.scores { max-width: 900px; margin: 22px auto 0; }
+#results .scores { max-width: 800px; margin: 0 auto 18px; }
+.scores .count { font-size: 12px; white-space: nowrap; padding: 0 10px; }
+.scores .count::before { content: "rounds "; font-weight: 700; }
+.tally { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.tally li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 10px; border: var(--b); border-radius: 12px; background: var(--white); font-weight: 800; }
+.tally li.lead { background: var(--yellow); color: #14110f; box-shadow: 3px 3px 0 var(--edge); }
+.tally li.lead small, .tally li.lead .you { color: #5c4a12; }
+.tally .rk { width: 20px; text-align: center; }
+.tally .who { flex: 1; min-width: 0; overflow: hidden; }
+.tally .who small { display: block; color: var(--mute); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tally .wins { white-space: nowrap; font-weight: 700; }
+.tally .wins b { font-size: 20px; font-weight: 800; }

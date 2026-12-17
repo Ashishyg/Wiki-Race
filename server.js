@@ -141,6 +141,7 @@ function broadcast(room, extra) {
     start: room.start, target: room.target, custom: room.custom, startedAt: room.startedAt, endsAt: room.endsAt,
     best: room.phase === 'results' ? room.best : null, // hidden mid-race so nobody can peek
     now: Date.now(), players: [...room.players.values()], ...extra,
+    scores: [...room.scores.values()].sort((a, b) => b.wins - a.wins || b.finished - a.finished || a.played - b.played),
   });
   for (const ws of room.sockets.keys()) ws.send(msg);
 }
@@ -191,8 +192,24 @@ function findBest(room) {
     });
 }
 
+// Tally across rounds, kept per room by player id so leaving and rejoining keeps your score.
+// The first one to arrive wins; everyone who raced gets a round played.
+function endRace(room) {
+  room.phase = 'results';
+  const raced = racers(room);
+  const winner = raced.filter((p) => p.finishedAt).sort((a, b) => a.finishedAt - b.finishedAt)[0];
+  for (const p of raced) {
+    const s = room.scores.get(p.id) ?? { id: p.id, name: p.name, avatar: p.avatar, wins: 0, played: 0, finished: 0 };
+    Object.assign(s, { name: p.name, avatar: p.avatar });
+    s.played++;
+    if (p.finishedAt) s.finished++;
+    if (p === winner) s.wins++;
+    room.scores.set(p.id, s);
+  }
+}
+
 function maybeFinish(room) {
-  if (room.phase === 'racing' && racers(room).every((p) => p.finishedAt || p.gaveUp)) room.phase = 'results';
+  if (room.phase === 'racing' && racers(room).every((p) => p.finishedAt || p.gaveUp)) endRace(room);
 }
 
 function toLobby(room) {
@@ -215,7 +232,7 @@ wss.on('connection', (ws) => {
       case 'join': {
         if (room) return;
         const key = String(msg.room ?? 'local');
-        room = rooms.get(key) ?? { phase: 'lobby', difficulty: 'easy', raceId: 0, players: new Map(), sockets: new Map() };
+        room = rooms.get(key) ?? { phase: 'lobby', difficulty: 'easy', raceId: 0, players: new Map(), sockets: new Map(), scores: new Map() };
         rooms.set(key, room);
         const id = String(msg.id ?? '').slice(0, 40) || crypto.randomUUID();
         me = room.players.get(id); // reconnecting keeps your progress
@@ -242,6 +259,7 @@ wss.on('connection', (ws) => {
         const name = String(msg.name ?? '').trim().slice(0, 32);
         if (!name || room.discord) return; // Discord players keep their Discord name
         me.name = name;
+        if (room.scores.has(me.id)) room.scores.get(me.id).name = name;
         break;
       }
       case 'sitOut':
@@ -277,7 +295,7 @@ wss.on('connection', (ws) => {
             const raceId = room.raceId;
             setTimeout(() => {
               if (room.raceId !== raceId || room.phase !== 'racing') return;
-              room.phase = 'results';
+              endRace(room);
               broadcast(room);
             }, GRACE_MS);
           }

@@ -203,8 +203,22 @@ const nameOf = (id) => state.players.find((p) => p.id === id)?.name ?? 'the host
 const you = (p) => (p.id === me.id ? '<span class="you">you</span>' : '');
 const pips = (n) => !n ? `<span class="pips">${ic('flag')}</span>` : `<span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 
+// wins across rounds this session; hidden until the first race ends
+function renderScores(el) {
+  const list = state.scores ?? [];
+  el.hidden = !list.length;
+  if (!list.length) return;
+  const top = list[0].wins;
+  html(el, `<h2>${ic('crown')} Scoreboard<span class="count">${list.reduce((n, s) => Math.max(n, s.played), 0)}</span></h2>
+    <ol class="tally">${list.map((s, i) => `
+      <li class="${s.wins && s.wins === top ? 'lead' : ''}"><span class="rk">${i + 1}</span>${avatar(s, 'sm')}
+        <div class="who">${esc(s.name)}${you(s)}<small>${s.finished} of ${s.played} finished</small></div>
+        <span class="wins"><b>${s.wins}</b> ${s.wins === 1 ? 'win' : 'wins'}</span></li>`).join('')}</ol>`);
+}
+
 function renderLobby() {
   show('lobby');
+  renderScores($('scores-lobby'));
   text($('party-count'), state.players.length);
   html($('party'), state.players.map((p) => `
     <li>${avatar(p)}<div>${esc(p.name)}${you(p)}</div>
@@ -283,6 +297,7 @@ function renderResults() {
       <div class="info"><div>${esc(p.name)}${you(p)} <span class="dim">${p.finishedAt
         ? `${clicks(p.clicks)}, ${fmt(p.finishedAt - state.startedAt)}` : p.gaveUp ? 'gave up' : 'ran out of time'}</span></div>${crumbs(p)}</div></div>`).join(''));
   renderBest(list);
+  renderScores($('scores-res'));
   $('rematch').hidden = $('tocamp').hidden = !isHost();
   text($('res-note'), isHost() ? '' : `Waiting for ${nameOf(state.hostId)} to start the next one.`);
 }
