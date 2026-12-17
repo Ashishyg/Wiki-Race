@@ -7,122 +7,109 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <!-- Icon set: line icons drawn on a 24px grid, coloured with currentColor -->
+  <!-- Logo + icon set. Icons are drawn on a 24px grid and take currentColor. -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <g id="ray"><path d="M32 5 L28.2 28.2 L32 32 Z" class="ray-l"/><path d="M32 5 L35.8 28.2 L32 32 Z" class="ray-r"/></g>
-      <g id="ray-s"><path d="M32 14 L30 30 L32 32 Z" class="ray-l"/><path d="M32 14 L34 30 L32 32 Z" class="ray-r"/></g>
-    </defs>
-    <symbol id="mark" viewBox="0 0 64 64">
-      <circle cx="32" cy="32" r="29" class="ring"/>
-      <circle cx="32" cy="32" r="22" class="ring-in"/>
-      <g class="rose">
-        <use href="#ray-s" transform="rotate(45 32 32)"/><use href="#ray-s" transform="rotate(135 32 32)"/>
-        <use href="#ray-s" transform="rotate(225 32 32)"/><use href="#ray-s" transform="rotate(315 32 32)"/>
-        <use href="#ray" transform="rotate(90 32 32)"/><use href="#ray" transform="rotate(180 32 32)"/>
-        <use href="#ray" transform="rotate(270 32 32)"/><use href="#ray" style="--l:#ef7a5a;--r:#b0472e"/>
-        <circle cx="32" cy="32" r="2.6" class="hub"/>
-      </g>
+    <symbol id="logo" viewBox="0 0 64 64">
+      <rect x="3" y="3" width="58" height="58" rx="15" fill="#2f5bff" stroke="#14110f" stroke-width="4"/>
+      <path d="M11.5 14h7.2l4.4 17.2L28 14h8l4.9 17.2L45.3 14h7.2L44.6 41h-7.4L32 23.6 26.8 41h-7.4z" fill="#fffaf0" stroke="#14110f" stroke-width="2.6" stroke-linejoin="round"/>
+      <rect x="11.5" y="46" width="27" height="5" rx="2.5" fill="#ffd23f" stroke="#14110f" stroke-width="2.4"/>
+      <g stroke="#14110f" stroke-width="2.4"><rect x="42" y="42.5" width="10.5" height="10.5" rx="1.5" fill="#fffaf0"/></g>
+      <path d="M42 42.5h5.25v5.25H42zM47.25 47.75h5.25V53h-5.25z" fill="#14110f"/>
     </symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.5s-6.8-6.3-6.8-11.3a6.8 6.8 0 0 1 13.6 0c0 5-6.8 11.3-6.8 11.3z"/><circle cx="12" cy="10.2" r="2.4"/></symbol>
     <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V3.5"/><path d="M5.5 4.5h12l-2.4 4.2 2.4 4.3h-12"/></symbol>
-    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3.5 8.5l4.2 3.8L12 5.5l4.3 6.8 4.2-3.8-1.7 9.5H5.2z"/><path d="M5.5 21h13"/></symbol>
+    <symbol id="i-checker" viewBox="0 0 24 24"><path d="M5 21V3.5"/><path d="M5 4h14v10H5z"/><path d="M5 4h4.7v5H5zM14.3 4H19v5h-4.7zM9.7 9h4.6v5H9.7z" fill="currentColor"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3.5 8.5l4.2 3.8L12 5.5l4.3 6.8 4.2-3.8-1.7 9.5H5.2z"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
-    <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6.5 3h11M6.5 21h11"/><path d="M7.5 3c0 5.2 9 5.6 9 9s-9 3.8-9 9M16.5 3c0 5.2-9 5.6-9 9s9 3.8 9 9"/></symbol>
-    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M15.8 8.2l-2 5.6-5.6 2 2-5.6z"/></symbol>
-    <symbol id="i-trees" viewBox="0 0 24 24"><path d="M8.5 3l-5 8.5h3.2L3 17.5h11l-3.7-6h3.2z"/><path d="M8.5 17.5V21"/><path d="M17 8.5l-2.6 4.5h1.8l-2 3.5h7.6l-2-3.5h1.8z"/><path d="M17.8 16.5V21"/></symbol>
-    <symbol id="i-volcano" viewBox="0 0 24 24"><path d="M2.5 20.5l6-10h7l6 10z"/><path d="M8.5 10.5l2 2.5 1.5-1.5 1.5 1.5 2-2.5"/><path d="M12 7.5c-.6-1.6.8-2.4.2-4M15 7c.8-1.2 2.4-1 2.7-2.6"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.8"/><path d="M12 9.5v4.2l2.6 1.6M9.5 2.8h5"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3.5 12h16M13.5 6l6 6-6 6"/></symbol>
     <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
-    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3.5h10v5.2a5 5 0 0 1-10 0z"/><path d="M7 5.5H3.8v1.2A3.8 3.8 0 0 0 7.4 11M17 5.5h3.2v1.2a3.8 3.8 0 0 1-3.6 4.3"/><path d="M12 13.7V17M8 20.5h8l-1-3.5H9z"/></symbol>
     <symbol id="i-click" viewBox="0 0 24 24"><path d="M9 9l11 4.2-4.7 1.6-1.6 4.7z"/><path d="M5.5 2.8l1 2.8M2.8 5.5l2.8 1M10.5 3.2L9.6 6M3.2 10.5L6 9.6"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 7v5.2l3.2 2"/></symbol>
-    <symbol id="i-surrender" viewBox="0 0 24 24"><path d="M5.5 21V3.5"/><path d="M5.5 5c3-2 6 2 9 0s4-.9 4.5 0v8c-.5-.9-1.5-2-4.5 0s-6-2-9 0"/></symbol>
-    <symbol id="i-party" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 19.5c.6-3.6 3.1-5.6 6.2-5.6s5.6 2 6.2 5.6"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M17.5 14.2c2 .7 3.3 2.5 3.7 5.3"/></symbol>
-    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 19.5c.6-3.6 3.1-5.6 6.2-5.6s5.6 2 6.2 5.6"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M17.5 14.2c2 .7 3.3 2.5 3.7 5.3"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l3.5-5.5"/></symbol>
   </svg>
 
   <!-- Starting loader -->
   <section id="boot" class="screen center">
-    <svg class="mark spin-in" viewBox="0 0 64 64"><use href="#mark"/></svg>
-    <h1 class="logo">Wiki<em>race</em></h1>
-    <p class="kicker">An expedition through Wikipedia</p>
-    <div class="trailbar"><div id="boot-bar" class="trailbar-fill"></div><svg id="boot-pin" class="i trailbar-pin"><use href="#i-pin"/></svg></div>
-    <p id="boot-status" class="mono dim">Unfolding the map</p>
+    <svg class="logo-tile bob" viewBox="0 0 64 64"><use href="#logo"/></svg>
+    <h1 class="wordmark">wiki<u>race</u></h1>
+    <div class="bar"><div id="boot-bar" class="bar-fill"></div><svg class="i bar-flag"><use href="#i-checker"/></svg></div>
+    <p id="boot-status" class="status">Loading</p>
     <p id="boot-tip" class="tip"></p>
   </section>
 
-  <!-- Base camp (lobby) -->
+  <!-- Lobby -->
   <section id="lobby" class="screen" hidden>
-    <header class="camp-head">
-      <svg class="mark sm" viewBox="0 0 64 64"><use href="#mark"/></svg>
-      <h1 class="logo">Wiki<em>race</em></h1>
-      <p class="lede">Reach the destination using only the links on each page.</p>
+    <header class="head">
+      <svg class="logo-tile sm" viewBox="0 0 64 64"><use href="#logo"/></svg>
+      <h1 class="wordmark">wiki<u>race</u></h1>
+      <p class="sub">Get from one Wikipedia page to another using only the links on the page. First one there wins.</p>
     </header>
-    <div class="camp">
-      <div class="panel">
-        <h2><svg class="i"><use href="#i-party"/></svg> Expedition party <span id="party-count" class="count"></span></h2>
+    <div class="lobby-grid">
+      <div class="card">
+        <h2><svg class="i"><use href="#i-users"/></svg> Players <span id="party-count" class="count"></span></h2>
         <ul id="party" class="party"></ul>
-        <label class="toggle"><input type="checkbox" id="sitout"> <span>Sit out and watch</span></label>
+        <label class="check"><input type="checkbox" id="sitout"> <span>Just watch this round</span></label>
       </div>
-      <div class="panel">
-        <h2><svg class="i"><use href="#i-map"/></svg> Choose your terrain</h2>
-        <div id="terrain" class="terrain"></div>
-        <button id="start" class="big-btn">Begin expedition <svg class="i"><use href="#i-arrow"/></svg></button>
-        <p id="host-note" class="dim small"></p>
+      <div class="card">
+        <h2><svg class="i"><use href="#i-gauge"/></svg> Difficulty</h2>
+        <div id="terrain" class="levels"></div>
+        <button id="start" class="btn primary">Start race <svg class="i"><use href="#i-arrow"/></svg></button>
+        <p id="host-note" class="note"></p>
       </div>
     </div>
   </section>
 
-  <!-- The race -->
+  <!-- Race -->
   <section id="race" class="screen" hidden>
-    <header class="route-bar">
-      <div class="pin start"><small><svg class="i"><use href="#i-flag"/></svg> Start</small><b id="r-start"></b></div>
-      <div class="trail"><span id="r-trail"></span></div>
-      <div class="pin target"><small><svg class="i"><use href="#i-pin"/></svg> Destination</small><b id="r-target"></b></div>
-      <div class="stat"><small><svg class="i"><use href="#i-click"/></svg> Clicks</small><b id="r-clicks">0</b></div>
-      <div class="stat"><small><svg class="i"><use href="#i-clock"/></svg> Time</small><b id="r-time">0:00</b></div>
+    <header class="topbar">
+      <div class="ticket"><small><svg class="i"><use href="#i-flag"/></svg> From</small><b id="r-start"></b></div>
+      <svg class="i topbar-arrow"><use href="#i-arrow"/></svg>
+      <div class="ticket goal"><small><svg class="i"><use href="#i-pin"/></svg> To</small><b id="r-target"></b></div>
+      <div class="spacer"></div>
+      <div class="chip"><svg class="i"><use href="#i-click"/></svg><b id="r-clicks">0</b></div>
+      <div class="chip"><svg class="i"><use href="#i-timer"/></svg><b id="r-time">0:00</b></div>
     </header>
     <div class="race-body">
-      <main class="paper-wrap">
+      <main class="page-col">
         <div id="banner" class="banner" hidden></div>
-        <div id="article" class="paper"></div>
+        <div id="article" class="page"></div>
         <div id="watch" class="watch" hidden></div>
       </main>
-      <aside class="race-side">
-        <div class="panel dossier">
-          <h2><svg class="i"><use href="#i-pin"/></svg> Destination dossier</h2>
+      <aside class="side">
+        <div class="card target-card">
+          <h2><svg class="i"><use href="#i-pin"/></svg> Target</h2>
           <b id="d-title"></b>
-          <em id="d-desc" class="dim"></em>
+          <em id="d-desc"></em>
           <p id="d-extract"></p>
         </div>
-        <div class="panel">
-          <h2><svg class="i"><use href="#i-party"/></svg> Explorers</h2>
+        <div class="card">
+          <h2><svg class="i"><use href="#i-users"/></svg> Leaderboard</h2>
           <ol id="board" class="board"></ol>
           <p id="grace" class="grace" hidden></p>
         </div>
-        <button id="giveup" class="ghost-btn"><svg class="i"><use href="#i-surrender"/></svg> <span>Abandon expedition</span></button>
+        <button id="giveup" class="btn quiet"><svg class="i"><use href="#i-x"/></svg> <span>Give up</span></button>
       </aside>
     </div>
   </section>
 
   <!-- Results -->
   <section id="results" class="screen" hidden>
-    <header class="camp-head">
-      <svg class="i trophy"><use href="#i-trophy"/></svg>
-      <h1 class="logo small">Expedition <em>complete</em></h1>
-      <p id="res-route" class="lede"></p>
+    <header class="head">
+      <h1 class="wordmark">race <u>over</u></h1>
+      <p id="res-route" class="sub"></p>
     </header>
     <div id="podium" class="podium"></div>
     <div id="logs" class="logs"></div>
     <div class="res-actions">
-      <button id="rematch" class="big-btn">Rematch <svg class="i"><use href="#i-arrow"/></svg></button>
-      <button id="tocamp" class="ghost-btn">Back to base camp</button>
-      <p id="res-note" class="dim small"></p>
+      <button id="rematch" class="btn primary">Play again <svg class="i"><use href="#i-arrow"/></svg></button>
+      <button id="tocamp" class="btn">Back to lobby</button>
+      <p id="res-note" class="note"></p>
     </div>
   </section>
 
-  <!-- Overlays -->
   <div id="overlay" class="overlay" hidden></div>
   <div id="toast" class="toast" hidden></div>
 
