@@ -1,6 +1,7 @@
 import http from 'node:http';
 import express from 'express';
 import { WebSocketServer } from 'ws';
+import { shortestRoute } from './shortest.js';
 
 const WIKI = 'https://en.wikipedia.org';
 // Wikimedia throttles vague user agents; a project link gets more slack
@@ -128,6 +129,7 @@ function broadcast(room, extra) {
   const msg = JSON.stringify({
     phase: room.phase, hostId: room.hostId, difficulty: room.difficulty, raceId: room.raceId,
     start: room.start, target: room.target, startedAt: room.startedAt, endsAt: room.endsAt,
+    best: room.phase === 'results' ? room.best : null, // hidden mid-race so nobody can peek
     now: Date.now(), players: [...room.players.values()], ...extra,
   });
   for (const ws of room.sockets.keys()) ws.send(msg);
@@ -156,11 +158,26 @@ async function startRace(room) {
     return broadcast(room, { error: 'Wikipedia is busy right now, try again in a moment.' });
   }
   room.raceId++;
+  findBest(room);
   room.startedAt = Date.now() + COUNTDOWN_MS;
   room.endsAt = null;
   room.players.forEach((p) => resetPlayer(p, room));
   room.phase = racers(room).length ? 'racing' : 'lobby';
   broadcast(room);
+}
+
+// search for the shortest route while people race, so it's ready on the results screen
+function findBest(room) {
+  const raceId = room.raceId;
+  room.best = { searching: true };
+  shortestRoute(room.start.title, room.target.title)
+    .then((r) => r ?? { none: true })
+    .catch((e) => { console.error('best route', e.message); return { failed: true }; })
+    .then((best) => {
+      if (room.raceId !== raceId) return;
+      room.best = best;
+      broadcast(room);
+    });
 }
 
 function maybeFinish(room) {
@@ -169,7 +186,7 @@ function maybeFinish(room) {
 
 function toLobby(room) {
   room.phase = 'lobby';
-  room.start = room.target = room.startedAt = room.endsAt = null;
+  room.start = room.target = room.startedAt = room.endsAt = room.best = null;
   room.players.forEach((p) => resetPlayer(p, room));
 }
 

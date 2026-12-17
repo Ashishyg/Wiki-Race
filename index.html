@@ -28,6 +28,11 @@
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 19.5c.6-3.6 3.1-5.6 6.2-5.6s5.6 2 6.2 5.6"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M17.5 14.2c2 .7 3.3 2.5 3.7 5.3"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2.5L5 13.5h6l-1 8 8.5-11h-6z"/></symbol>
     <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l3.5-5.5"/></symbol>
   </svg>
 
@@ -76,7 +81,7 @@
       <main class="page-col">
         <div id="banner" class="banner" hidden></div>
         <div id="article" class="page"></div>
-        <div id="watch" class="watch" hidden></div>
+        <div id="watch" class="spectate" hidden></div>
       </main>
       <aside class="side">
         <div class="card target-card">
@@ -102,6 +107,7 @@
       <p id="res-route" class="sub"></p>
     </header>
     <div id="podium" class="podium"></div>
+    <div id="best" class="card best"></div>
     <div id="logs" class="logs"></div>
     <div class="res-actions">
       <button id="rematch" class="btn primary">Play again <svg class="i"><use href="#i-arrow"/></svg></button>
@@ -110,6 +116,10 @@
     </div>
   </section>
 
+  <div class="prefs">
+    <button id="theme-btn" class="pref" aria-label="Toggle dark mode"><svg class="i"><use href="#i-moon"/></svg></button>
+    <button id="sound-btn" class="pref" aria-label="Toggle sound"><svg class="i"><use href="#i-sound"/></svg></button>
+  </div>
   <div id="overlay" class="overlay" hidden></div>
   <div id="toast" class="toast" hidden></div>
 

@@ -1,4 +1,13 @@
 import { DiscordSDK } from '@discord/embedded-app-sdk';
+import { sfx, isMuted, setMuted } from './sound.js';
+
+// ---------- theme (saved choice, else the system's) ----------
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const setTheme = (t) => {
+  document.documentElement.dataset.theme = t;
+  document.querySelector('#theme-btn use')?.setAttribute('href', t === 'dark' ? '#i-sun' : '#i-moon');
+};
+setTheme(store.get('wr-theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -20,6 +29,7 @@ document.addEventListener('error', (e) => e.target.classList?.contains('av-img')
 
 let toastTimer;
 function toast(text) {
+  sfx.error();
   $('toast').textContent = text;
   $('toast').hidden = false;
   clearTimeout(toastTimer);
@@ -85,7 +95,7 @@ async function identify() {
 // ---------- the article (full Wikipedia page in a shadow root so its CSS can't leak) ----------
 const NAMESPACE = /^(File|Image|Media|Category|Template|Template talk|Help|Wikipedia|WP|Portal|Special|Talk|User|User talk|Draft|Module|MediaWiki|Book|TimedText|Wiktionary|Wikt|Wikisource|Wikiquote|Commons|Meta|Species):/i;
 const ARTICLE_CSS = `
-  :host { display: block; }
+  :host { display: block; --ink: #14110f; --blue: #2f5bff; --yellow: #ffd23f; color-scheme: light; }
   #body { max-width: 900px; margin: 0 auto; padding: 26px 42px 90px; font: 400 17px/1.7 var(--read); color: var(--ink); }
   #body h1 { font: 800 40px/1.05 var(--font); letter-spacing: -.03em; margin: 0 0 10px; padding-bottom: 12px; border-bottom: 2.5px solid var(--ink); }
   #body h2 { font: 800 26px/1.2 var(--font); letter-spacing: -.02em; border-bottom: 2px solid var(--ink); }
@@ -158,13 +168,14 @@ shadow.addEventListener('click', async (e) => {
   if (!a) return;
   e.preventDefault();
   if (!a.dataset.title || !canMove()) return;
+  sfx.click();
   const raceId = state.raceId;
   const real = await load(a.dataset.title);
   if (real && state.raceId === raceId) send({ type: 'move', page: real });
 });
 
 // ---------- state ----------
-let ws, me, state = { players: [] }, offset = 0, shownRace = null;
+let ws, me, state = { players: [] }, offset = 0, shownRace = null, goRace = null;
 const send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
 const now = () => Date.now() + offset;
 const mine = () => state.players.find((p) => p.id === me.id);
@@ -197,7 +208,7 @@ function renderLobby() {
   html($('party'), state.players.map((p) => `
     <li>${avatar(p)}<div>${esc(p.name)}${you(p)}</div>
       ${p.id === state.hostId ? `<span class="tag host">${ic('crown')} Host</span>` : ''}
-      ${p.sitOut ? `<span class="tag watch">${ic('eye')} Watching</span>` : ''}</li>`).join(''));
+      ${p.sitOut ? `<span class="tag watching">${ic('eye')} Watching</span>` : ''}</li>`).join(''));
   $('sitout').checked = !!mine()?.sitOut;
   html($('terrain'), Object.entries(TERRAIN).map(([k, t]) => `
     <button data-d="${k}" class="${state.difficulty === k ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>
@@ -259,8 +270,23 @@ function renderResults() {
     <div class="card"><div class="rank">${p.finishedAt ? i + 1 : '–'}</div>${avatar(p)}
       <div class="info"><div>${esc(p.name)}${you(p)} <span class="dim">${p.finishedAt
         ? `${clicks(p.clicks)}, ${fmt(p.finishedAt - state.startedAt)}` : p.gaveUp ? 'gave up' : 'ran out of time'}</span></div>${crumbs(p)}</div></div>`).join(''));
+  renderBest(list);
   $('rematch').hidden = $('tocamp').hidden = !isHost();
   text($('res-note'), isHost() ? '' : `Waiting for ${nameOf(state.hostId)} to start the next one.`);
+}
+
+function renderBest(list) {
+  const b = state.best, el = $('best');
+  el.hidden = !b || b.failed;
+  if (el.hidden) return;
+  if (b.searching) return html(el, `<h2>${ic('bolt')} Shortest route</h2><p class="dim">Working it out…</p>`);
+  if (b.none) return html(el, `<h2>${ic('bolt')} Shortest route</h2><p>4 clicks or more. These two pages are seriously far apart.</p>`);
+  const best = list.find((p) => p.finishedAt);
+  const verdict = !best ? 'Nobody got there this time.'
+    : best.clicks <= b.clicks ? `${esc(best.name)} matched it. Perfect run!`
+    : `${esc(best.name)} took ${best.clicks - b.clicks} extra click${best.clicks - b.clicks === 1 ? '' : 's'}.`;
+  html(el, `<h2>${ic('bolt')} Shortest route: ${clicks(b.clicks)}</h2>${crumbs({ path: b.path })}
+    <p class="dim">${verdict}${b.exact ? '' : ' (Shortest we found. There may be a 2-click trick nobody spotted.)'}</p>`);
 }
 
 function renderOverlay() {
@@ -272,6 +298,7 @@ function renderOverlay() {
     o.hidden = false;
     const n = Math.ceil((state.startedAt - now()) / 1000);
     if (o.dataset.n !== String(n) || o.dataset.race !== String(state.raceId)) {
+      if (n <= 3) sfx.tick();
       o.dataset.n = n;
       o.dataset.race = state.raceId;
       html(o, `<div class="cards">
@@ -295,8 +322,23 @@ function render() {
   renderOverlay();
 }
 
+function sounds(a, b) {
+  if (a.players.length < b.players.length) sfx.join();
+  else if (a.players.length > b.players.length) sfx.leave();
+  if (a.raceId === b.raceId) {
+    const was = new Set(a.players.filter((p) => p.finishedAt).map((p) => p.id));
+    for (const p of b.players) if (p.finishedAt && !was.has(p.id)) (p.id === me.id ? sfx.win : sfx.ding)();
+  }
+  const mineNow = b.players.find((p) => p.id === me.id);
+  if (a.phase === 'racing' && b.phase === 'results' && mineNow?.role === 'racer' && !mineNow.finishedAt) sfx.lose();
+}
+
 // timer + countdown tick
 setInterval(() => {
+  if (state.phase === 'racing' && goRace !== state.raceId && now() >= state.startedAt) {
+    goRace = state.raceId;
+    if (now() - state.startedAt < 1500) sfx.go(); // not for late joiners
+  }
   if (state.phase === 'racing') {
     const p = mine();
     text($('r-time'), fmt((p?.finishedAt ?? now()) - state.startedAt));
@@ -313,8 +355,17 @@ setInterval(() => {
 // ---------- buttons ----------
 $('terrain').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-d]');
-  if (b && isHost()) send({ type: 'difficulty', value: b.dataset.d });
+  if (b && isHost()) { sfx.pick(); send({ type: 'difficulty', value: b.dataset.d }); }
 });
+$('theme-btn').onclick = () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(t);
+  store.set('wr-theme', t);
+  sfx.pick();
+};
+const soundIcon = () => $('sound-btn').querySelector('use').setAttribute('href', isMuted() ? '#i-mute' : '#i-sound');
+soundIcon();
+$('sound-btn').onclick = () => { setMuted(!isMuted()); soundIcon(); sfx.pick(); };
 $('sitout').onchange = (e) => send({ type: 'sitOut', value: e.target.checked });
 $('start').onclick = () => send({ type: 'start' });
 $('rematch').onclick = () => send({ type: 'start' });
@@ -346,7 +397,9 @@ function connect() {
     const msg = JSON.parse(e.data);
     if (msg.error) toast(msg.error);
     offset = msg.now - Date.now();
+    const prev = state;
     state = msg;
+    if (booted) sounds(prev, msg);
     if (state.phase === 'racing' && state.raceId !== shownRace) { // a new race: load the start page during the countdown
       shownRace = state.raceId;
       current = null;
