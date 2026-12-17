@@ -7,29 +7,68 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <!-- Boot / loading -->
+  <!-- Icon set: line icons drawn on a 24px grid, coloured with currentColor -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <g id="ray"><path d="M32 5 L28.2 28.2 L32 32 Z" class="ray-l"/><path d="M32 5 L35.8 28.2 L32 32 Z" class="ray-r"/></g>
+      <g id="ray-s"><path d="M32 14 L30 30 L32 32 Z" class="ray-l"/><path d="M32 14 L34 30 L32 32 Z" class="ray-r"/></g>
+    </defs>
+    <symbol id="mark" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="29" class="ring"/>
+      <circle cx="32" cy="32" r="22" class="ring-in"/>
+      <g class="rose">
+        <use href="#ray-s" transform="rotate(45 32 32)"/><use href="#ray-s" transform="rotate(135 32 32)"/>
+        <use href="#ray-s" transform="rotate(225 32 32)"/><use href="#ray-s" transform="rotate(315 32 32)"/>
+        <use href="#ray" transform="rotate(90 32 32)"/><use href="#ray" transform="rotate(180 32 32)"/>
+        <use href="#ray" transform="rotate(270 32 32)"/><use href="#ray" style="--l:#ef7a5a;--r:#b0472e"/>
+        <circle cx="32" cy="32" r="2.6" class="hub"/>
+      </g>
+    </symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.5s-6.8-6.3-6.8-11.3a6.8 6.8 0 0 1 13.6 0c0 5-6.8 11.3-6.8 11.3z"/><circle cx="12" cy="10.2" r="2.4"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V3.5"/><path d="M5.5 4.5h12l-2.4 4.2 2.4 4.3h-12"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3.5 8.5l4.2 3.8L12 5.5l4.3 6.8 4.2-3.8-1.7 9.5H5.2z"/><path d="M5.5 21h13"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6.5 3h11M6.5 21h11"/><path d="M7.5 3c0 5.2 9 5.6 9 9s-9 3.8-9 9M16.5 3c0 5.2-9 5.6-9 9s9 3.8 9 9"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M15.8 8.2l-2 5.6-5.6 2 2-5.6z"/></symbol>
+    <symbol id="i-trees" viewBox="0 0 24 24"><path d="M8.5 3l-5 8.5h3.2L3 17.5h11l-3.7-6h3.2z"/><path d="M8.5 17.5V21"/><path d="M17 8.5l-2.6 4.5h1.8l-2 3.5h7.6l-2-3.5h1.8z"/><path d="M17.8 16.5V21"/></symbol>
+    <symbol id="i-volcano" viewBox="0 0 24 24"><path d="M2.5 20.5l6-10h7l6 10z"/><path d="M8.5 10.5l2 2.5 1.5-1.5 1.5 1.5 2-2.5"/><path d="M12 7.5c-.6-1.6.8-2.4.2-4M15 7c.8-1.2 2.4-1 2.7-2.6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3.5 12h16M13.5 6l6 6-6 6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3.5h10v5.2a5 5 0 0 1-10 0z"/><path d="M7 5.5H3.8v1.2A3.8 3.8 0 0 0 7.4 11M17 5.5h3.2v1.2a3.8 3.8 0 0 1-3.6 4.3"/><path d="M12 13.7V17M8 20.5h8l-1-3.5H9z"/></symbol>
+    <symbol id="i-click" viewBox="0 0 24 24"><path d="M9 9l11 4.2-4.7 1.6-1.6 4.7z"/><path d="M5.5 2.8l1 2.8M2.8 5.5l2.8 1M10.5 3.2L9.6 6M3.2 10.5L6 9.6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 7v5.2l3.2 2"/></symbol>
+    <symbol id="i-surrender" viewBox="0 0 24 24"><path d="M5.5 21V3.5"/><path d="M5.5 5c3-2 6 2 9 0s4-.9 4.5 0v8c-.5-.9-1.5-2-4.5 0s-6-2-9 0"/></symbol>
+    <symbol id="i-party" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 19.5c.6-3.6 3.1-5.6 6.2-5.6s5.6 2 6.2 5.6"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M17.5 14.2c2 .7 3.3 2.5 3.7 5.3"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></symbol>
+  </svg>
+
+  <!-- Starting loader -->
   <section id="boot" class="screen center">
-    <div class="compass"><div class="needle"></div></div>
-    <h1 class="logo">Wiki<span>race</span></h1>
-    <p id="boot-status" class="dim">Unfolding the map…</p>
+    <svg class="mark spin-in" viewBox="0 0 64 64"><use href="#mark"/></svg>
+    <h1 class="logo">Wiki<em>race</em></h1>
+    <p class="kicker">An expedition through Wikipedia</p>
+    <div class="trailbar"><div id="boot-bar" class="trailbar-fill"></div><svg id="boot-pin" class="i trailbar-pin"><use href="#i-pin"/></svg></div>
+    <p id="boot-status" class="mono dim">Unfolding the map</p>
+    <p id="boot-tip" class="tip"></p>
   </section>
 
   <!-- Base camp (lobby) -->
   <section id="lobby" class="screen" hidden>
     <header class="camp-head">
-      <h1 class="logo">Wiki<span>race</span></h1>
-      <p class="dim">An expedition through Wikipedia. Reach the 📍 destination using only the links on each page.</p>
+      <svg class="mark sm" viewBox="0 0 64 64"><use href="#mark"/></svg>
+      <h1 class="logo">Wiki<em>race</em></h1>
+      <p class="lede">Reach the destination using only the links on each page.</p>
     </header>
     <div class="camp">
       <div class="panel">
-        <h2>Expedition party <span id="party-count" class="count"></span></h2>
+        <h2><svg class="i"><use href="#i-party"/></svg> Expedition party <span id="party-count" class="count"></span></h2>
         <ul id="party" class="party"></ul>
         <label class="toggle"><input type="checkbox" id="sitout"> <span>Sit out and watch</span></label>
       </div>
       <div class="panel">
-        <h2>Choose your terrain</h2>
+        <h2><svg class="i"><use href="#i-map"/></svg> Choose your terrain</h2>
         <div id="terrain" class="terrain"></div>
-        <button id="start" class="big-btn">Begin expedition</button>
+        <button id="start" class="big-btn">Begin expedition <svg class="i"><use href="#i-arrow"/></svg></button>
         <p id="host-note" class="dim small"></p>
       </div>
     </div>
@@ -38,11 +77,11 @@
   <!-- The race -->
   <section id="race" class="screen" hidden>
     <header class="route-bar">
-      <div class="pin start"><small>Start</small><b id="r-start"></b></div>
+      <div class="pin start"><small><svg class="i"><use href="#i-flag"/></svg> Start</small><b id="r-start"></b></div>
       <div class="trail"><span id="r-trail"></span></div>
-      <div class="pin target"><small>📍 Destination</small><b id="r-target"></b></div>
-      <div class="stat"><small>Clicks</small><b id="r-clicks">0</b></div>
-      <div class="stat"><small>Time</small><b id="r-time">0:00</b></div>
+      <div class="pin target"><small><svg class="i"><use href="#i-pin"/></svg> Destination</small><b id="r-target"></b></div>
+      <div class="stat"><small><svg class="i"><use href="#i-click"/></svg> Clicks</small><b id="r-clicks">0</b></div>
+      <div class="stat"><small><svg class="i"><use href="#i-clock"/></svg> Time</small><b id="r-time">0:00</b></div>
     </header>
     <div class="race-body">
       <main class="paper-wrap">
@@ -52,17 +91,17 @@
       </main>
       <aside class="race-side">
         <div class="panel dossier">
-          <h2>Destination dossier</h2>
+          <h2><svg class="i"><use href="#i-pin"/></svg> Destination dossier</h2>
           <b id="d-title"></b>
           <em id="d-desc" class="dim"></em>
           <p id="d-extract"></p>
         </div>
         <div class="panel">
-          <h2>Explorers</h2>
+          <h2><svg class="i"><use href="#i-party"/></svg> Explorers</h2>
           <ol id="board" class="board"></ol>
           <p id="grace" class="grace" hidden></p>
         </div>
-        <button id="giveup" class="ghost-btn">Abandon expedition</button>
+        <button id="giveup" class="ghost-btn"><svg class="i"><use href="#i-surrender"/></svg> <span>Abandon expedition</span></button>
       </aside>
     </div>
   </section>
@@ -70,13 +109,14 @@
   <!-- Results -->
   <section id="results" class="screen" hidden>
     <header class="camp-head">
-      <h1 class="logo small">Expedition <span>complete</span></h1>
-      <p id="res-route" class="dim"></p>
+      <svg class="i trophy"><use href="#i-trophy"/></svg>
+      <h1 class="logo small">Expedition <em>complete</em></h1>
+      <p id="res-route" class="lede"></p>
     </header>
     <div id="podium" class="podium"></div>
     <div id="logs" class="logs"></div>
     <div class="res-actions">
-      <button id="rematch" class="big-btn">Rematch</button>
+      <button id="rematch" class="big-btn">Rematch <svg class="i"><use href="#i-arrow"/></svg></button>
       <button id="tocamp" class="ghost-btn">Back to base camp</button>
       <p id="res-note" class="dim small"></p>
     </div>
