@@ -56,11 +56,17 @@
       <div class="card">
         <h2><svg class="i"><use href="#i-users"/></svg> Players <span id="party-count" class="count"></span></h2>
         <ul id="party" class="party"></ul>
+        <label id="rename" class="custom rename" hidden><span>Your name</span><input id="my-name" maxlength="32" autocomplete="off" placeholder="Your name"></label>
         <label class="check"><input type="checkbox" id="sitout"> <span>Just watch this round</span></label>
       </div>
       <div class="card">
         <h2><svg class="i"><use href="#i-gauge"/></svg> Difficulty</h2>
         <div id="terrain" class="levels"></div>
+        <div id="custom" class="custom" hidden>
+          <label><span>Start page</span><input id="c-start" list="c-list" placeholder="e.g. Banana" autocomplete="off" maxlength="200"></label>
+          <label><span>Target page</span><input id="c-target" list="c-list" placeholder="e.g. Moon landing" autocomplete="off" maxlength="200"></label>
+          <datalist id="c-list"></datalist>
+        </div>
         <button id="start" class="btn primary">Start race <svg class="i"><use href="#i-arrow"/></svg></button>
         <p id="host-note" class="note"></p>
       </div>
@@ -74,6 +80,7 @@
       <svg class="i topbar-arrow"><use href="#i-arrow"/></svg>
       <div class="ticket goal"><small><svg class="i"><use href="#i-pin"/></svg> To</small><b id="r-target"></b></div>
       <div class="spacer"></div>
+      <button id="back" class="chip back" title="Go back a page. Costs a click."><svg class="i flip"><use href="#i-arrow"/></svg><span>Back</span><small>+1</small></button>
       <div class="chip"><svg class="i"><use href="#i-click"/></svg><b id="r-clicks">0</b></div>
       <div class="chip"><svg class="i"><use href="#i-timer"/></svg><b id="r-time">0:00</b></div>
     </header>

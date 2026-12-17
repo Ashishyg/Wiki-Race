@@ -40,6 +40,7 @@ const TERRAIN = {
   easy: { level: 1, name: 'Easy', desc: 'Start and target are pages everyone has heard of.' },
   medium: { level: 2, name: 'Medium', desc: 'Start anywhere. The target is still famous.' },
   hard: { level: 3, name: 'Hard', desc: 'Two random pages. Could be a moth, could be a mayor.' },
+  custom: { level: 0, name: 'Custom', desc: 'The host picks both pages. Settle that argument.' },
 };
 
 // ---------- starting loader ----------
@@ -75,7 +76,7 @@ async function bootDone() {
 async function identify() {
   if (!new URLSearchParams(location.search).has('frame_id')) {
     const id = crypto.randomUUID();
-    return { room: 'local', id, name: 'Player ' + id.slice(0, 4), avatar: null };
+    return { room: 'local', id, name: store.get('wr-name') || 'Player ' + id.slice(0, 4), avatar: null, local: true };
   }
   const sdk = new DiscordSDK(import.meta.env.VITE_DISCORD_CLIENT_ID);
   bootStep('Connecting to Discord', 35);
@@ -171,7 +172,7 @@ shadow.addEventListener('click', async (e) => {
   sfx.click();
   const raceId = state.raceId;
   const real = await load(a.dataset.title);
-  if (real && state.raceId === raceId) send({ type: 'move', page: real });
+  if (real && state.raceId === raceId) { sfx.arrive(); send({ type: 'move', page: real }); }
 });
 
 // ---------- state ----------
@@ -200,7 +201,7 @@ function show(id) {
 }
 const nameOf = (id) => state.players.find((p) => p.id === id)?.name ?? 'the host';
 const you = (p) => (p.id === me.id ? '<span class="you">you</span>' : '');
-const pips = (n) => `<span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+const pips = (n) => !n ? `<span class="pips">${ic('flag')}</span>` : `<span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 
 function renderLobby() {
   show('lobby');
@@ -213,9 +214,18 @@ function renderLobby() {
   html($('terrain'), Object.entries(TERRAIN).map(([k, t]) => `
     <button data-d="${k}" class="${state.difficulty === k ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>
       <b>${t.name}</b><span class="desc">${t.desc}</span>${pips(t.level)}</button>`).join(''));
+  $('rename').hidden = !me.local;
+  if (me.local && document.activeElement !== $('my-name')) $('my-name').value = mine()?.name ?? '';
+  const custom = state.difficulty === 'custom';
+  $('custom').hidden = !custom;
+  for (const [id, key] of [['c-start', 'start'], ['c-target', 'target']]) {
+    const el = $(id);
+    el.disabled = !isHost();
+    if (document.activeElement !== el) el.value = state.custom?.[key] ?? ''; // don't fight the host's typing
+  }
   const anyRacer = state.players.some((p) => !p.sitOut);
   $('start').hidden = !isHost();
-  $('start').disabled = !anyRacer;
+  $('start').disabled = !anyRacer || (custom && !(state.custom?.start?.trim() && state.custom?.target?.trim()));
   text($('host-note'), isHost()
     ? (anyRacer ? (state.players.length > 1 ? "You're the host. Hit start when everyone's in." : 'Playing solo? Fine by us. Friends can join any time.') : 'Someone has to actually play.')
     : `${nameOf(state.hostId)} is the host and picks when to start.`);
@@ -239,6 +249,8 @@ function renderRace() {
       <span class="score">${r.clicks}</span></li>`).join(''));
 
   $('giveup').hidden = !!watching;
+  $('back').hidden = !!watching;
+  $('back').disabled = !(p?.trail?.length > 1);
   $('article').hidden = !!watching;
   $('watch').hidden = !watching;
   $('banner').hidden = !(p?.role === 'racer' && watching);
@@ -325,6 +337,14 @@ function render() {
 function sounds(a, b) {
   if (a.players.length < b.players.length) sfx.join();
   else if (a.players.length > b.players.length) sfx.leave();
+  if (a.phase !== 'picking' && b.phase === 'picking') sfx.start();
+  if (a.phase !== 'results' && b.phase === 'results' && b.players.some((p) => p.finishedAt)) setTimeout(sfx.podium, 600);
+  if (a.raceId === b.raceId && b.phase === 'racing') {
+    const before = new Map(a.players.map((p) => [p.id, p.clicks]));
+    if (b.players.some((p) => p.id !== me.id && p.clicks > (before.get(p.id) ?? p.clicks))) sfx.rival();
+    const quit = b.players.find((p) => p.gaveUp && !a.players.find((q) => q.id === p.id)?.gaveUp);
+    if (quit) sfx.giveUp();
+  }
   if (a.raceId === b.raceId) {
     const was = new Set(a.players.filter((p) => p.finishedAt).map((p) => p.id));
     for (const p of b.players) if (p.finishedAt && !was.has(p.id)) (p.id === me.id ? sfx.win : sfx.ding)();
@@ -344,8 +364,11 @@ setInterval(() => {
     text($('r-time'), fmt((p?.finishedAt ?? now()) - state.startedAt));
     const left = state.endsAt ? state.endsAt - now() : null;
     $('grace').hidden = left == null;
+    if (left == null) delete $('grace').dataset.s;
     if (left != null) {
       const first = ranked().find((r) => r.finishedAt);
+      const secs = Math.ceil(Math.max(0, left) / 1000);
+      if (secs <= 10 && secs > 0 && $('grace').dataset.s !== String(secs)) { $('grace').dataset.s = secs; sfx.hurry(); }
       html($('grace'), `${ic('timer')}<span>${esc(first?.name ?? 'Someone')} made it! ${Math.ceil(Math.max(0, left) / 1000)}s left.</span>`);
     }
   }
@@ -361,20 +384,55 @@ $('theme-btn').onclick = () => {
   const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   setTheme(t);
   store.set('wr-theme', t);
-  sfx.pick();
+  sfx.toggle();
 };
 const soundIcon = () => $('sound-btn').querySelector('use').setAttribute('href', isMuted() ? '#i-mute' : '#i-sound');
 soundIcon();
-$('sound-btn').onclick = () => { setMuted(!isMuted()); soundIcon(); sfx.pick(); };
+$('sound-btn').onclick = () => { setMuted(!isMuted()); soundIcon(); sfx.toggle(); };
+$('sitout').addEventListener('change', () => sfx.toggle());
 $('sitout').onchange = (e) => send({ type: 'sitOut', value: e.target.checked });
 $('start').onclick = () => send({ type: 'start' });
 $('rematch').onclick = () => send({ type: 'start' });
 $('tocamp').onclick = () => send({ type: 'lobby' });
+// Back: reload the previous page on your trail, then tell the server (costs a click)
+$('back').onclick = async () => {
+  const trail = mine()?.trail;
+  if (!canMove() || !(trail?.length > 1)) return;
+  sfx.click();
+  const raceId = state.raceId;
+  if (await load(trail.at(-2)) && state.raceId === raceId) { sfx.arrive(); send({ type: 'back' }); }
+};
+// custom route: host's typing syncs to everyone; Wikipedia suggestions via a native datalist
+let customTimer, suggestTimer;
+for (const id of ['c-start', 'c-target']) {
+  $(id).addEventListener('input', (e) => {
+    clearTimeout(customTimer);
+    customTimer = setTimeout(() => send({ type: 'custom', start: $('c-start').value, target: $('c-target').value }), 250);
+    clearTimeout(suggestTimer);
+    const q = e.target.value.trim();
+    if (q.length < 2) return;
+    suggestTimer = setTimeout(async () => {
+      try {
+        const [, names] = await (await fetch(`/wiki/w/api.php?action=opensearch&format=json&namespace=0&limit=8&search=${encodeURIComponent(q)}`)).json();
+        html($('c-list'), names.map((n) => `<option value="${esc(n)}">`).join(''));
+      } catch {}
+    }, 200);
+  });
+}
+// outside Discord you can pick your own name (saved for next time)
+let nameTimer;
+$('my-name').addEventListener('input', (e) => {
+  clearTimeout(nameTimer);
+  const name = e.target.value.trim();
+  if (!name) return;
+  nameTimer = setTimeout(() => { store.set('wr-name', name); me.name = name; send({ type: 'rename', name }); }, 300);
+});
 // two-step confirm (window.confirm is blocked inside Discord's iframe)
 $('giveup').onclick = () => {
   const b = $('giveup');
   if (b.dataset.armed) return send({ type: 'giveUp' });
   b.dataset.armed = 1;
+  sfx.armed();
   b.classList.add('armed');
   text(b.querySelector('span'), 'Sure? Click again');
   setTimeout(() => { delete b.dataset.armed; b.classList.remove('armed'); text(b.querySelector('span'), 'Give up'); }, 3000);

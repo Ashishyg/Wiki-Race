@@ -98,6 +98,7 @@ const DIFFICULTY = {
   easy: async () => { const t = await topPages(); return [pick(t, 400), pick(t, 120)]; },
   medium: async () => { const t = await topPages(); return [await randomArticle(), pick(t, 800)]; },
   hard: async () => [await randomArticle(), await randomArticle()],
+  custom: null, // host types both pages, see pickRoute
 };
 
 const summary = async (title) => {
@@ -105,7 +106,16 @@ const summary = async (title) => {
   return { title: s.title, description: s.description ?? '', extract: s.extract ?? '' };
 };
 
-async function pickRoute(difficulty) {
+async function pickRoute(room) {
+  if (room.difficulty === 'custom') {
+    const { start: a = '', target: b = '' } = room.custom ?? {};
+    if (!a.trim() || !b.trim()) throw Object.assign(new Error('custom'), { user: 'Type a start page and a target page first.' });
+    const look = (t) => summary(t).catch(() => { throw Object.assign(new Error('custom'), { user: `Couldn't find "${t}" on Wikipedia.` }); });
+    const [start, target] = await Promise.all([look(a), look(b)]);
+    if (norm(start.title) === norm(target.title)) throw Object.assign(new Error('custom'), { user: 'Start and target are the same page.' });
+    return { start, target };
+  }
+  const difficulty = room.difficulty;
   for (let i = 0; i < 3; i++) {
     const [a, b] = await DIFFICULTY[difficulty]();
     if (norm(a) === norm(b)) continue;
@@ -128,7 +138,7 @@ const norm = (t) => String(t).replaceAll('_', ' ').trim().toLowerCase();
 function broadcast(room, extra) {
   const msg = JSON.stringify({
     phase: room.phase, hostId: room.hostId, difficulty: room.difficulty, raceId: room.raceId,
-    start: room.start, target: room.target, startedAt: room.startedAt, endsAt: room.endsAt,
+    start: room.start, target: room.target, custom: room.custom, startedAt: room.startedAt, endsAt: room.endsAt,
     best: room.phase === 'results' ? room.best : null, // hidden mid-race so nobody can peek
     now: Date.now(), players: [...room.players.values()], ...extra,
   });
@@ -141,6 +151,7 @@ function resetPlayer(p, room) {
   Object.assign(p, {
     role: p.sitOut ? 'spectator' : 'racer',
     page: room.start?.title ?? null, path: room.start ? [room.start.title] : [],
+    trail: room.start ? [room.start.title] : [], // pages you can go Back through
     clicks: 0, finishedAt: null, gaveUp: false,
   });
 }
@@ -151,11 +162,11 @@ async function startRace(room) {
   room.phase = 'picking';
   broadcast(room);
   try {
-    Object.assign(room, await pickRoute(room.difficulty));
+    Object.assign(room, await pickRoute(room));
   } catch (e) {
     console.error('pick route', e.message);
     room.phase = before;
-    return broadcast(room, { error: 'Wikipedia is busy right now, try again in a moment.' });
+    return broadcast(room, { error: e.user ?? 'Wikipedia is busy right now, try again in a moment.' });
   }
   room.raceId++;
   findBest(room);
@@ -214,6 +225,7 @@ wss.on('connection', (ws) => {
           if (room.phase !== 'lobby') me.role = 'spectator'; // joined mid-race: watch, play next round
           room.players.set(id, me);
         }
+        room.discord = !key.startsWith('local');
         room.sockets.set(ws, id);
         room.hostId ??= id;
         break;
@@ -222,6 +234,16 @@ wss.on('connection', (ws) => {
         if (!isHost || !Object.hasOwn(DIFFICULTY, msg.value) || room.phase === 'racing' || room.phase === 'picking') return;
         room.difficulty = msg.value;
         break;
+      case 'custom':
+        if (!isHost || room.phase === 'racing' || room.phase === 'picking') return;
+        room.custom = { start: String(msg.start ?? '').slice(0, 200), target: String(msg.target ?? '').slice(0, 200) };
+        break;
+      case 'rename': {
+        const name = String(msg.name ?? '').trim().slice(0, 32);
+        if (!name || room.discord) return; // Discord players keep their Discord name
+        me.name = name;
+        break;
+      }
       case 'sitOut':
         me.sitOut = !!msg.value;
         if (room.phase === 'lobby' || room.phase === 'results') me.role = me.sitOut ? 'spectator' : 'racer';
@@ -233,12 +255,18 @@ wss.on('connection', (ws) => {
         if (!isHost || room.phase !== 'results') return;
         toLobby(room);
         break;
+      case 'back':
       case 'move': {
         if (room.phase !== 'racing' || now < room.startedAt || me.role !== 'racer' || me.finishedAt || me.gaveUp) return;
-        if (typeof msg.page !== 'string') return;
+        if (msg.type === 'move' && typeof msg.page !== 'string') return;
         // ponytail: trusts the client's link; verify via prop=links if cheating matters
         // msg.page is the canonical title after redirects, so "UK" -> "United Kingdom" still counts
-        const page = msg.page.slice(0, 300);
+        // back = return to the previous page on your trail; still costs a click
+        const back = msg.type === 'back';
+        if (back && me.trail.length < 2) return;
+        if (back) me.trail.pop();
+        const page = back ? me.trail.at(-1) : msg.page.slice(0, 300);
+        if (!back) me.trail.push(page);
         me.page = page;
         me.clicks++;
         me.path.push(page);

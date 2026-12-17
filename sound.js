@@ -38,6 +38,14 @@ export const sfx = {
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, { at: i * 0.12, dur: 0.18, vol: 0.12 })),
   error: () => tone(180, { dur: 0.18, type: 'sawtooth', vol: 0.06, slide: 0.7 }),
   pick: () => tone(740, { dur: 0.05, vol: 0.08 }),                          // ui select
+  arrive: () => tone(330, { dur: 0.16, type: 'sine', vol: 0.1, slide: 1.5 }),   // a page finished loading
+  armed: () => { tone(300, { dur: 0.1, type: 'square', vol: 0.05 }); tone(300, { at: 0.13, dur: 0.1, type: 'square', vol: 0.05 }); },
+  giveUp: () => tone(400, { dur: 0.5, type: 'triangle', vol: 0.12, slide: 0.4 }),
+  hurry: () => tone(990, { dur: 0.05, type: 'square', vol: 0.04 }),        // last 10s of the grace timer
+  rival: () => tone(1200, { dur: 0.03, type: 'sine', vol: 0.03 }),         // someone else clicked a link
+  start: () => [392, 523, 659].forEach((f, i) => tone(f, { at: i * 0.06, dur: 0.12, vol: 0.1 })), // host pressed start
+  podium: () => [523, 523, 659, 784, 659, 784, 1046].forEach((f, i) => tone(f, { at: i * 0.11, dur: i === 6 ? 0.6 : 0.1, type: 'square', vol: 0.06 })),
+  toggle: () => tone(600, { dur: 0.04, type: 'sine', vol: 0.1, slide: 1.3 }),
 };
 
 export const isMuted = () => muted;
